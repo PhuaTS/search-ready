@@ -1,0 +1,11 @@
+{
+  "name": "search-ready",
+  "owner": { "name": "search-ready maintainers" },
+  "plugins": [
+    {
+      "name": "search-ready",
+      "source": "./",
+      "description": "Search engine readiness skill for coding agents: GSC and Bing Webmaster prep, SEO foundations, favicons, indexing, audit script."
+    }
+  ]
+}

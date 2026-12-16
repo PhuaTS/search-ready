@@ -1,0 +1,17 @@
+{
+  "name": "search-ready",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Agent skill and audit CLI for Google Search Console and Bing Webmaster Tools readiness.",
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "bin": {
+    "search-ready-audit": "skills/search-ready/scripts/audit.mjs",
+    "search-ready-indexnow": "skills/search-ready/scripts/indexnow.mjs"
+  },
+  "scripts": {
+    "test": "node --test tests/audit.test.mjs",
+    "audit": "node skills/search-ready/scripts/audit.mjs"
+  },
+  "license": "MIT"
+}

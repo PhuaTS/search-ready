@@ -1,0 +1,7 @@
+# Production robots.txt. Serve a "Disallow: /" variant on staging/preview, gated by env.
+User-agent: *
+Allow: /
+# Disallow: /admin/
+# Disallow: /api/
+
+Sitemap: https://example.com/sitemap.xml

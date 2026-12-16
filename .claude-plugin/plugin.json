@@ -1,0 +1,7 @@
+{
+  "name": "search-ready",
+  "version": "0.1.0",
+  "description": "Make websites ready for Google Search Console and Bing Webmaster Tools: crawlability, metadata, favicons, structured data, verification, IndexNow, with an audit script that proves it.",
+  "license": "MIT",
+  "keywords": ["seo", "google-search-console", "bing-webmaster-tools", "indexnow", "sitemap", "favicon", "structured-data", "json-ld"]
+}

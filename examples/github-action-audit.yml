@@ -1,0 +1,22 @@
+# Copy into your website repo as .github/workflows/search-ready.yml
+# Weekly guard: fails if the live site regresses (staging noindex leaked, sitemap broken, favicon gone).
+# IndexNow belongs in your deploy pipeline with only changed URLs, not here.
+name: search-ready
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1"   # weekly
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: OWNER/search-ready   # replace with this repo
+          path: search-ready
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node search-ready/skills/search-ready/scripts/audit.mjs "${{ vars.SITE_URL }}" --indexnow-key "$INDEXNOW_KEY"
+        env:
+          INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
