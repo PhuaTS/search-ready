@@ -25,7 +25,7 @@ Agents build good-looking sites that search engines cannot use: client-rendered 
 
 **Claude Code (plugin)**
 ```bash
-/plugin marketplace add OWNER/search-ready
+/plugin marketplace add silentcapitalist/search-ready
 /plugin install search-ready@search-ready
 ```
 

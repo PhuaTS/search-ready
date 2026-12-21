@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          repository: OWNER/search-ready   # replace with this repo
+          repository: silentcapitalist/search-ready
           path: search-ready
       - uses: actions/setup-node@v4
         with:
