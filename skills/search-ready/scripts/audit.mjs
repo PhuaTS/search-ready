@@ -15,9 +15,12 @@ const opt = (name, def) => {
   const i = args.indexOf(name);
   return i >= 0 && args[i + 1] ? args[i + 1] : def;
 };
-const target = args.find((a) => /^https?:\/\//.test(a));
+// Accept "example.com" as well as "https://example.com".
+const optsWithValue = new Set(["--max-urls", "--indexnow-key"]);
+const rawTarget = args.find((a, i) => !a.startsWith("-") && !optsWithValue.has(args[i - 1]));
+const target = rawTarget && (/^https?:\/\//.test(rawTarget) ? rawTarget : /^[\w.-]+\.[a-z]{2,}(:\d+)?(\/.*)?$/i.test(rawTarget) ? `https://${rawTarget}` : null);
 if (!target) {
-  console.error("Usage: node audit.mjs <url> [--json] [--max-urls N] [--indexnow-key KEY] [--no-dns]");
+  console.error("Usage: search-ready <url> [--json] [--max-urls N] [--indexnow-key KEY] [--no-dns]\nExample: npx search-ready example.com");
   process.exit(2);
 }
 

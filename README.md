@@ -30,7 +30,13 @@ Agents build good-looking sites that search engines cannot use: client-rendered 
 | AI search | AI crawler tokens, training vs citation trade-off, llms.txt facts vs hype |
 | Frameworks | Next.js, Astro, Nuxt, SvelteKit, Remix, static generators, SPAs, WordPress |
 
-## Install
+## Quick start: audit any site in one command
+```bash
+npx search-ready example.com
+```
+No install, no dependencies, Node 18+. Exit code 1 if problems are found, so it works in CI. `npx search-ready --help` lists options.
+
+## Install the agent skill
 
 **Claude Code (plugin)**
 ```bash
@@ -45,13 +51,14 @@ Agents build good-looking sites that search engines cannot use: client-rendered 
 ## Use
 Ask your agent naturally: "make this site ready for Search Console and Bing", "audit SEO before launch", "why isn't my favicon showing in Google".
 
-Or run the tools directly (Node 18+, no dependencies):
+Or run the tools directly:
 ```bash
-node skills/search-ready/scripts/audit.mjs https://example.com
-node skills/search-ready/scripts/audit.mjs http://localhost:3000 --no-dns --json
-node skills/search-ready/scripts/indexnow.mjs --gen-key
-node skills/search-ready/scripts/indexnow.mjs --host example.com --key KEY --sitemap https://example.com/sitemap.xml --dry-run
+npx search-ready https://example.com
+npx search-ready http://localhost:3000 --no-dns --json
+npx search-ready indexnow --gen-key
+npx search-ready indexnow --host example.com --key KEY --sitemap https://example.com/sitemap.xml --dry-run
 ```
+From a clone, `node bin/search-ready.mjs` does the same.
 
 ### What the audit checks
 HTTPS and host consolidation, title, description, canonical, noindex (meta and header), viewport, lang, H1, Open Graph, JSON-LD syntax, WebSite and Organization presence, favicon reachability and squareness, apple-touch-icon, manifest icons, robots.txt (blocking, `Noindex:` misuse, Sitemap line), sitemap validity and limits, foreign or duplicate URLs, identical lastmod, sampled URLs (200, indexable, self-canonical), soft 404s, Google verification (meta or DNS TXT), Bing verification (meta or BingSiteAuth.xml), IndexNow key file.
@@ -62,6 +69,7 @@ It does not replace Search Console. It catches the mistakes that stop Search Con
 ## Layout
 ```
 .claude-plugin/        plugin + marketplace manifests
+bin/                   npx entry point (search-ready)
 skills/search-ready/
   SKILL.md             the workflow (entry point)
   references/          one file per area, with official sources

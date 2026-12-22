@@ -62,6 +62,8 @@ node <skill-dir>/scripts/audit.mjs http://localhost:3000 --no-dns
 node <skill-dir>/scripts/audit.mjs https://example.com --indexnow-key "$INDEXNOW_KEY"
 ```
 
+If the package is installed or the user prefers, `npx search-ready <url>` runs the same audit.
+
 Fix every ERROR. Fix WARNs unless there is a stated reason. Exit code 1 means errors remain; you are not done.
 On localhost, transport (HTTPS, www) and DNS checks are skipped, and sitemap URLs will point at the production host; re-run on the live URL.
 

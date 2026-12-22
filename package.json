@@ -1,17 +1,46 @@
 {
   "name": "search-ready",
   "version": "0.1.0",
-  "private": true,
-  "description": "Agent skill and audit CLI for Google Search Console and Bing Webmaster Tools readiness.",
+  "description": "Check if a website is ready for Google Search Console and Bing Webmaster Tools, plus an agent skill that fixes it. Zero dependencies.",
+  "keywords": [
+    "seo",
+    "seo-audit",
+    "google-search-console",
+    "bing-webmaster-tools",
+    "indexnow",
+    "sitemap",
+    "robots-txt",
+    "favicon",
+    "structured-data",
+    "json-ld",
+    "claude-code",
+    "agent-skills",
+    "cli"
+  ],
+  "homepage": "https://github.com/silentcapitalist/search-ready#readme",
+  "bugs": {
+    "url": "https://github.com/silentcapitalist/search-ready/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/silentcapitalist/search-ready.git"
+  },
+  "license": "MIT",
   "type": "module",
-  "engines": { "node": ">=18" },
+  "engines": {
+    "node": ">=18"
+  },
   "bin": {
-    "search-ready-audit": "skills/search-ready/scripts/audit.mjs",
-    "search-ready-indexnow": "skills/search-ready/scripts/indexnow.mjs"
+    "search-ready": "bin/search-ready.mjs"
   },
+  "files": [
+    "bin/",
+    "skills/",
+    "AGENTS.md",
+    "CHANGELOG.md"
+  ],
   "scripts": {
-    "test": "node --test tests/audit.test.mjs",
-    "audit": "node skills/search-ready/scripts/audit.mjs"
-  },
-  "license": "MIT"
+    "test": "node --test tests/audit.test.mjs tests/cli.test.mjs",
+    "audit": "node bin/search-ready.mjs"
+  }
 }
