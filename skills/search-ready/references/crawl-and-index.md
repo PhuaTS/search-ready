@@ -10,11 +10,7 @@ Allow: /
 
 Sitemap: https://example.com/sitemap.xml
 ```
-Staging / previews (gate on env, never hand-edit):
-```
-User-agent: *
-Disallow: /
-```
+Staging / previews (gate on env, never hand-edit): best behind a password. Otherwise send `X-Robots-Tag: noindex` on every response and **leave crawling allowed**, because a crawler that is blocked in robots.txt never sees the noindex. Do not combine the two.
 Rules:
 - robots.txt controls **crawling**, not indexing. A blocked URL can still be indexed from links (without content). To keep a page out of results use `noindex`, and do **not** block it in robots.txt, or crawlers never see the noindex.
 - `Noindex:` inside robots.txt is not supported by Google.

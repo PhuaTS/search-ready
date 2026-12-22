@@ -1,4 +1,4 @@
-# Production robots.txt. Serve a "Disallow: /" variant on staging/preview, gated by env.
+# Production robots.txt. On staging use a password or an X-Robots-Tag: noindex header, not "Disallow: /".
 User-agent: *
 Allow: /
 # Disallow: /admin/

@@ -3,7 +3,7 @@
 // Bing Webmaster Tools readiness. Zero dependencies. Node 18+.
 //
 // Usage:
-//   node audit.mjs https://example.com [--json] [--max-urls 25] [--indexnow-key KEY] [--no-dns]
+//   node audit.mjs https://example.com [--json] [--max-urls 25] [--indexnow-key KEY] [--no-dns] [--as https://production]
 //
 // Levels: error = fix it, warn = should fix, unknown = could not be determined from here,
 // pass = fine. Exit code: 0 = no errors, 1 = errors found, 2 = could not run.
@@ -17,14 +17,24 @@ const opt = (name, def) => {
   return i >= 0 && args[i + 1] ? args[i + 1] : def;
 };
 // Accept "example.com" as well as "https://example.com".
-const optsWithValue = new Set(["--max-urls", "--indexnow-key"]);
+const optsWithValue = new Set(["--max-urls", "--indexnow-key", "--as"]);
 const rawTarget = args.find((a, i) => !a.startsWith("-") && !optsWithValue.has(args[i - 1]));
 const target = rawTarget && (/^https?:\/\//.test(rawTarget) ? rawTarget : /^[\w.-]+\.[a-z]{2,}(:\d+)?(\/.*)?$/i.test(rawTarget) ? `https://${rawTarget}` : null);
 if (!target) {
-  console.error("Usage: search-ready <url> [--json] [--max-urls N] [--indexnow-key KEY] [--no-dns]\nExample: npx search-ready example.com");
+  console.error("Usage: search-ready <url> [--json] [--max-urls N] [--indexnow-key KEY] [--no-dns] [--as https://production]\nExample: npx search-ready example.com");
   process.exit(2);
 }
 
+// --as https://example.com audits a local build as if it were already live on that origin:
+// requests for the production origin are answered by the server given as <url>.
+const AS = (() => {
+  const v = opt("--as", null);
+  if (!flag("--as")) return null;
+  try { const u = new URL(v); if (/^https?:$/.test(u.protocol)) return u.origin; } catch { /* reported below */ }
+  console.error("--as needs the production address, for example: --as https://example.com");
+  process.exit(2);
+})();
+const LOCAL = new URL(target).origin;
 const MAX_URLS = Number(opt("--max-urls", 25)) || 25;
 const INDEXNOW_KEY = opt("--indexnow-key", null);
 // Corporate and sandbox proxies can answer http:// requests and DNS lookups themselves,
@@ -39,13 +49,26 @@ const unknown = (a, m, f) => report("unknown", a, m, f);
 const ok = (a, m) => report("pass", a, m);
 const examples = (list) => list.slice(0, 3).join("; ") + (list.length > 3 ? `; and ${list.length - 3} more` : "");
 
+const toProduction = (location, from) => { const u = new URL(location, from); return u.origin === LOCAL ? AS + u.href.slice(LOCAL.length) : u.href; };
+async function fetchAs(url, options) {
+  let u = new URL(url).href;
+  for (let hop = 0; hop < 10; hop++) {
+    if (new URL(u).origin !== AS) throw new Error("not checked with --as");
+    const res = await fetch(LOCAL + u.slice(AS.length), { ...options, redirect: "manual", headers: { ...options.headers, "x-forwarded-proto": new URL(AS).protocol.slice(0, -1) } });
+    const location = res.headers.get("location");
+    if (options.redirect === "manual" || res.status < 300 || res.status >= 400 || !location) return { res, finalUrl: u };
+    u = toProduction(location, u);
+  }
+  throw new Error("too many redirects");
+}
 async function get(url, { redirect = "follow" } = {}) {
   try {
-    const res = await fetch(url, { redirect, headers: { "user-agent": UA }, signal: AbortSignal.timeout(15000) });
-    const body = await res.text();
-    return { status: res.status, headers: res.headers, body, url: res.url || url };
+    const options = { redirect, headers: { "user-agent": UA }, signal: AbortSignal.timeout(15000) };
+    const { res, finalUrl } = AS ? await fetchAs(url, options) : { res: await fetch(url, options) };
+    const bytes = Buffer.from(await res.arrayBuffer());
+    return { status: res.status, headers: res.headers, body: new TextDecoder().decode(bytes), bytes, url: finalUrl || res.url || url };
   } catch (e) {
-    return { status: 0, headers: new Headers(), body: "", url, error: String(e.cause?.code || e.cause?.message || e.message).replace(/\.$/, "") };
+    return { status: 0, headers: new Headers(), body: "", bytes: Buffer.alloc(0), url, error: String(e.cause?.code || e.cause?.message || e.message).replace(/\.$/, "") };
   }
 }
 const cache = new Map();
@@ -70,18 +93,22 @@ const jsonLd = (html) =>
   [...html.matchAll(/<script\b[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => {
     try { return { ok: true, data: JSON.parse(m[1]) }; } catch (e) { return { ok: false, error: e.message }; }
   });
-const ldTypes = (blocks) => {
-  const types = new Set();
+const ldNodes = (blocks) => {
+  const nodes = [];
   const walk = (n) => {
     if (Array.isArray(n)) return n.forEach(walk);
     if (n && typeof n === "object") {
-      [].concat(n["@type"] || []).forEach((t) => types.add(t));
+      if (n["@type"]) nodes.push({ ...n, types: [].concat(n["@type"]) });
       Object.values(n).forEach(walk);
     }
   };
   blocks.filter((b) => b.ok).forEach((b) => walk(b.data));
-  return types;
+  return nodes;
 };
+// schema.org has hundreds of LocalBusiness subtypes (Bakery, Dentist...), so also recognise a business by its properties.
+const isEntity = (n) => n.types.some((t) => /Organization|LocalBusiness|Person|Corporation/.test(t)) ||
+  Boolean(n.name && (n.address || n.telephone || n.openingHours || n.openingHoursSpecification) && !n.types.some((t) => /Place|Event|JobPosting/.test(t)));
+const pngSize = (b) => (b.length > 24 && b.readUInt32BE(0) === 0x89504e47 ? [b.readUInt32BE(16), b.readUInt32BE(20)] : null);
 const abs = (href, base) => { try { return new URL(href, base).href; } catch { return null; } };
 const norm = (u) => { try { const x = new URL(u); x.hash = ""; return x.href.replace(/\/$/, ""); } catch { return u; } };
 const exact = (u) => { try { const x = new URL(u); x.hash = ""; return x.href; } catch { return u; } };
@@ -137,6 +164,15 @@ function reportCanonicalLoops() {
     "Use the URL the server actually serves in canonicals, sitemap, internal links and JSON-LD. Common cause: hosts that redirect /page.html to /page.");
 }
 
+const pageTexts = [];
+function reportDuplicates() {
+  for (const field of ["title", "description"]) {
+    const groups = {};
+    for (const x of pageTexts) if (x[field]) (groups[x[field]] ||= []).push(x.path);
+    for (const [text, paths] of Object.entries(groups)) if (paths.length > 1) warn("duplicates", `${paths.length} pages share the ${field} "${text.slice(0, 60)}": ${examples(paths)}.`, `Give each page its own ${field}.`);
+  }
+}
+
 async function checkPageHead(url, res, { isHome }) {
   let canonicalOk = false;
   const html = res.body;
@@ -146,6 +182,7 @@ async function checkPageHead(url, res, { isHome }) {
   else if (t.length > 65) warn(area, `Title is ${t.length} chars; may be truncated.`, "Aim for 50 to 60 characters.");
   else if (t.length < 10) warn(area, `Title is very short (${t.length} chars).`);
   const d = metaContent(html, "name", "description");
+  if (!isNoindex(html, res.headers)) pageTexts.push({ path: new URL(res.url).pathname, title: t, description: d });
   if (!d) warn(area, "Missing meta description.", "Add a unique summary of about 120 to 160 characters.");
   else if (d.length > 170) warn(area, `Meta description is ${d.length} chars; will be truncated.`);
   const canon = links(html, "canonical");
@@ -182,11 +219,12 @@ async function checkHomepage(base) {
   if (res.status !== 200) { err("homepage", `Homepage returned ${res.status}.`); return null; }
   ok("homepage", "Homepage returns 200.");
   const { blocks, html } = await checkPageHead(res.url, res, { isHome: true });
-  const types = ldTypes(blocks);
-  if (!types.has("WebSite")) warn("structured-data", "No WebSite JSON-LD on homepage.", "Add WebSite {name, url} so Google shows your preferred site name.");
+  const nodes = ldNodes(blocks);
+  if (!nodes.some((n) => n.types.includes("WebSite"))) warn("structured-data", "No WebSite JSON-LD on homepage.", "Add WebSite {name, url} so Google shows your preferred site name.");
   else ok("structured-data", "WebSite JSON-LD present.");
-  if (![...types].some((t) => /Organization|LocalBusiness|Person|Corporation/.test(t))) warn("structured-data", "No Organization/LocalBusiness/Person JSON-LD.", "Add Organization {name, url, logo, sameAs}.");
+  if (!nodes.some(isEntity)) warn("structured-data", "No Organization/LocalBusiness/Person JSON-LD.", "Add Organization {name, url, logo, sameAs}.");
   else ok("structured-data", "Organization-type JSON-LD present.");
+  if (nodes.some((n) => isEntity(n) && n.aggregateRating)) warn("structured-data", "The business marks up its own aggregateRating.", "Self-published ratings are not eligible for stars. Remove it, above all if the reviews are not visible on the page.");
   return res;
 }
 
@@ -199,6 +237,7 @@ async function checkFavicons(base, home) {
     if (ico.status === 200 && !/text\/html/.test(icoType)) warn("favicon", "No <link rel=icon>; only /favicon.ico fallback found.", "Declare icons explicitly on the homepage.");
     else err("favicon", "No favicon declared and /favicon.ico missing.", "See references/favicons.md.");
   }
+  let largest = 0;
   for (const l of icons) {
     const u = abs(l.href, home.url);
     const r = await get(u);
@@ -208,13 +247,16 @@ async function checkFavicons(base, home) {
       const ct = r.headers.get("content-type") || "";
       if (!/image|icon|svg|octet-stream/.test(ct)) warn("favicon", `Icon ${l.href} served as "${ct}".`, "Serve with an image/* content type.");
       else ok("favicon", `Icon ${l.href} reachable (${ct}).`);
+      const size = pngSize(r.bytes);
+      if (size && size[0] !== size[1]) err("favicon", `Icon ${l.href} is not square (${size.join("x")}).`, "Google requires a 1:1 favicon.");
+      else if (size) largest = Math.max(largest, size[0]);
     }
-    if (l.sizes && /\d+x\d+/.test(l.sizes)) {
+    if (l.sizes && /\d+x\d+/.test(l.sizes) && !pngSize(r.bytes)) {
       const [w, h] = l.sizes.split("x").map(Number);
       if (w !== h) err("favicon", `Icon ${l.href} is not square (${l.sizes}).`, "Google requires a 1:1 favicon.");
     }
   }
-  if (!icons.some((l) => /svg/.test(l.type || "") || /\.svg(\?|$)/.test(l.href || "")) && !icons.some((l) => Number((l.sizes || "0").split("x")[0]) >= 48))
+  if (largest < 48 && !icons.some((l) => /svg/.test(l.type || "") || /\.svg(\?|$)/.test(l.href || "")) && !icons.some((l) => Number((l.sizes || "0").split("x")[0]) >= 48))
     warn("favicon", "No icon of 48x48+ or SVG declared.", "Add <link rel=\"icon\" href=\"/icon.svg\" type=\"image/svg+xml\"> or a 48/96/192 px PNG.");
   if (!links(html, "apple-touch-icon").length) warn("favicon", "No apple-touch-icon (180x180).");
   const man = links(html, "manifest")[0];
@@ -333,7 +375,7 @@ async function checkVerification(base, home) {
   if (bingXml.status === 200 && /<users>/i.test(bingXml.body)) ok("verification", "BingSiteAuth.xml found.");
   let dnsG = false, dnsChecked = false;
   const host = new URL(base).hostname;
-  if (!flag("--no-dns") && !/^(localhost|127\.)/.test(host)) {
+  if (!AS && !flag("--no-dns") && !/^(localhost|127\.)/.test(host)) {
     const apex = host.replace(/^www\./, "");
     try {
       const txt = (await resolveTxt(apex)).map((r) => r.join(""));
@@ -355,16 +397,18 @@ async function checkIndexNow(base) {
 }
 
 // ---------- run ----------
-const home = await checkHomepage(target);
+const home = await checkHomepage(AS ? AS + new URL(target).href.slice(LOCAL.length) : target);
 if (home) {
   // example.com may redirect to www.example.com: audit the host that actually serves the site.
   const base = new URL(home.url).origin + "/";
-  await checkTransport(base);
+  if (AS) unknown("transport", "HTTPS, www and DNS cannot be checked before launch.", "Run the audit again without --as once the site is live.");
+  else await checkTransport(base);
   await checkFavicons(base, home);
   const sm = await checkRobots(base);
   const urls = await checkSitemap(base, sm);
   if (urls.length) await checkSampledUrls(urls, base, home);
   reportCanonicalLoops();
+  reportDuplicates();
   await checkSoft404(base);
   await checkVerification(base, home);
   await checkIndexNow(base);
@@ -373,10 +417,10 @@ if (home) {
 const counts = { error: 0, warn: 0, unknown: 0, pass: 0 };
 results.forEach((r) => counts[r.level]++);
 if (flag("--json")) {
-  console.log(JSON.stringify({ target, counts, results }, null, 2));
+  console.log(JSON.stringify({ target, ...(AS && { auditedAs: AS }), counts, results }, null, 2));
 } else {
   const icon = { error: "ERROR", warn: "WARN ", unknown: "CHECK", pass: "PASS " };
-  console.log(`\nsearch-ready audit: ${target}\n`);
+  console.log(`\nsearch-ready audit: ${target}${AS ? ` as ${AS}` : ""}\n`);
   for (const level of ["error", "warn", "unknown", "pass"]) {
     for (const r of results.filter((x) => x.level === level)) {
       console.log(`${icon[level]} [${r.area}] ${r.msg}${r.fix ? `\n        fix: ${r.fix}` : ""}`);

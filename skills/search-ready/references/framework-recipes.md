@@ -5,7 +5,7 @@ Use the framework's native mechanism before writing files by hand. Always derive
 ## Next.js (App Router)
 - Metadata: `export const metadata` / `generateMetadata()` in `layout.tsx` / `page.tsx`. Set `metadataBase: new URL(process.env.SITE_URL)` in the root layout, and `alternates: { canonical: '/path' }` per page.
 - Verification: `metadata.verification = { google: process.env.GOOGLE_SITE_VERIFICATION, other: { 'msvalidate.01': process.env.BING_SITE_VERIFICATION } }`.
-- `app/robots.ts` returning `MetadataRoute.Robots`; branch on `process.env.VERCEL_ENV !== 'production'` (or your own flag) to disallow.
+- `app/robots.ts` returning `MetadataRoute.Robots`; for previews send `X-Robots-Tag: noindex` rather than disallowing.
 - `app/sitemap.ts` returning `MetadataRoute.Sitemap`; use `generateSitemaps` above 50,000 URLs.
 - Icons: drop `app/favicon.ico`, `app/icon.svg` (or `icon.png`), `app/apple-icon.png`; Next emits the tags. `app/manifest.ts` for the manifest.
 - OG images: `app/opengraph-image.tsx` or static `opengraph-image.png`.
@@ -32,6 +32,10 @@ Use the framework's native mechanism before writing files by hand. Always derive
 
 ## Plain HTML / static site generators (Hugo, Eleventy, Jekyll)
 - Shared head partial from `templates/head.html`. Hugo and Jekyll (`jekyll-sitemap`, `jekyll-seo-tag`) have built-ins. Eleventy: generate `sitemap.xml` from `collections.all`.
+
+## Small custom servers (Node, Python, PHP)
+- Return 404 for unknown paths, 301 for `.html` and trailing-slash variants, and 400 for malformed URLs.
+- Generate `robots.txt` and `sitemap.xml` from the list of real pages and one `SITE_URL`.
 
 ## Single-page apps (Vite + React/Vue without SSR)
 Highest risk. In order of preference:

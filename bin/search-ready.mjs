@@ -16,6 +16,7 @@ Audit options
   --json               Machine-readable output
   --max-urls <n>       Sitemap URLs to sample (default 25)
   --indexnow-key <k>   Also check the IndexNow key file
+  --as <origin>        Audit a local build as if live there (use before launch)
   --no-dns             Skip the DNS TXT verification lookup
 
 IndexNow options

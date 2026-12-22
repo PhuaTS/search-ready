@@ -13,18 +13,18 @@ You cannot log in to Search Console or Bing Webmaster Tools. Do not pretend to. 
 
 1. **Server-render indexable content.** Title, meta, canonical, JSON-LD, main text and internal links must be in the initial HTML response. Client-only rendering is a risk for Google and a bigger one for Bing and AI crawlers.
 2. **One canonical URL per page.** One protocol (https), one host (www or apex), one trailing-slash policy. Everything else 301s to it.
-3. **Never leave `noindex` or `Disallow: /` from staging in production.** Gate them on an environment variable, not a comment.
+3. **Never leave `noindex` or `Disallow: /` from staging in production.** Gate them on an environment variable, not a comment. With the variable unset, production must be indexable: a forgotten variable should never hide a launched site.
 4. **Unknown URLs return HTTP 404**, not a 200 "not found" page.
 5. **Do not invent verification tokens, API keys or IndexNow keys** you were not given. Leave a clearly named env var or placeholder and list it in the handoff.
 6. **Do not use the Google Indexing API** for normal pages. It is only for `JobPosting` and `BroadcastEvent` pages.
 7. **Do not promise rich results.** Structured data makes pages eligible, never guaranteed. FAQ rich results are limited to authoritative government and health sites; HowTo rich results are retired.
-8. **Sitemap "ping" endpoints are dead** (Google and Bing both retired them). Submit in the consoles, reference in robots.txt, and use IndexNow for Bing.
+8. **Sitemap "ping" endpoints are dead** (Google and Bing both retired them). Remove old ping calls from deploy scripts. Submit in the consoles, reference in robots.txt, and use IndexNow for Bing.
 
 ## Workflow
 
 ### Phase 0. Discover (read, do not edit)
 - Detect the framework and rendering mode (SSG, SSR, SPA). See `references/framework-recipes.md`.
-- Find the production origin. Ask if unknown; it is needed for canonicals, sitemap and Open Graph. Store it once (e.g. `SITE_URL`) and derive every absolute URL from it.
+- Find the production origin. Ask if unknown (if nobody can answer, use a named placeholder and list it in the handoff); it is needed for canonicals, sitemap and Open Graph. Store it once (e.g. `SITE_URL`) and derive every absolute URL from it.
 - List existing: robots.txt, sitemap, favicon files, head/meta component, JSON-LD, redirects, 404 handling.
 
 ### Phase 1. Crawlability (blocking)
@@ -58,7 +58,7 @@ Follow `references/performance.md` and, if asked about AI search, `references/ai
 Run against a production build served locally, then against the live URL after deploy:
 
 ```bash
-node <skill-dir>/scripts/audit.mjs http://localhost:3000 --no-dns
+node <skill-dir>/scripts/audit.mjs http://localhost:3000 --as https://example.com
 node <skill-dir>/scripts/audit.mjs https://example.com --indexnow-key "$INDEXNOW_KEY"
 ```
 
@@ -66,13 +66,14 @@ If the package is installed or the user prefers, `npx search-ready <url>` runs t
 
 Fix every ERROR. Fix WARNs unless there is a stated reason. Exit code 1 means errors remain; you are not done. Exit code 2 means the site was not reached and nothing was audited.
 CHECK lines are unknowns, not failures: never report one as a problem with the site. Resolve it yourself or list it in the handoff as a question for the owner (for example, whether the site is already verified).
-On localhost, transport (HTTPS, www) and DNS checks are skipped, and sitemap URLs will point at the production host; re-run on the live URL.
+`--as` answers production URLs from the local server, so canonicals, the sitemap and inner pages are all audited before launch. HTTPS, www and DNS still need a run on the live URL.
+The audit does not see everything. Also check by hand: content that only appears after JavaScript runs, navigation by buttons instead of links, indexable pages missing from the sitemap, 302s that should be 301s, and structured data claims not visible on the page.
 
 ### Phase 7. Handoff
 Write `SEARCH-LAUNCH.md` in the project root from `templates/SEARCH-LAUNCH.md`: what you built, the audit result, and the owner checklist (verify in GSC, import into Bing, submit sitemap, set env vars, request indexing for key pages, what to check in 3 to 7 days). Tell the user it exists.
 
 ## Definition of done
-- Audit exits 0 on the live URL.
+- Audit exits 0 on the live URL. Before launch, it exits 0 with `--as`, and the live run is listed in the handoff as still to do.
 - `SEARCH-LAUNCH.md` exists with every owner action and every placeholder env var listed.
 - No staging `noindex`/`Disallow` reachable in production config.
 

@@ -54,14 +54,14 @@ Ask your agent naturally: "make this site ready for Search Console and Bing", "a
 Or run the tools directly:
 ```bash
 npx search-ready https://example.com
-npx search-ready http://localhost:3000 --no-dns --json
+npx search-ready http://localhost:3000 --as https://example.com   # before launch
 npx search-ready indexnow --gen-key
 npx search-ready indexnow --host example.com --key KEY --sitemap https://example.com/sitemap.xml --dry-run
 ```
 From a clone, `node bin/search-ready.mjs` does the same.
 
 ### What the audit checks
-HTTPS and host consolidation, title, description, canonical (including canonicals that redirect or loop), noindex (meta and header), viewport, lang, H1, Open Graph, JSON-LD syntax, WebSite and Organization presence, favicon reachability and squareness, apple-touch-icon, manifest icons, robots.txt (blocking, `Noindex:` misuse, Sitemap line), sitemap validity and limits, foreign or duplicate URLs, identical lastmod, sampled URLs (200, indexable, self-canonical), soft 404s, Google verification (meta or DNS TXT), Bing verification (meta or BingSiteAuth.xml), IndexNow key file.
+HTTPS and host consolidation, title, description, canonical (including canonicals that redirect or loop), noindex (meta and header), viewport, lang, H1, Open Graph, JSON-LD syntax, WebSite and Organization presence, favicon reachability and squareness, apple-touch-icon, manifest icons, robots.txt (blocking, `Noindex:` misuse, Sitemap line), sitemap validity and limits, foreign or duplicate URLs, identical lastmod, duplicate titles and descriptions, self-published ratings, sampled URLs (200, indexable, self-canonical), soft 404s, Google verification (meta or DNS TXT), Bing verification (meta or BingSiteAuth.xml), IndexNow key file.
 Results come in four levels: `ERROR` (fix it), `WARN` (should fix), `CHECK` (the audit could not tell from where it ran, so look yourself) and `PASS`.
 Exit codes: 0 no errors, 1 errors found, 2 site could not be reached. It drops straight into CI. See `examples/github-action-audit.yml`.
 

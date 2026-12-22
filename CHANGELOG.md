@@ -13,6 +13,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Audit detects canonicals that redirect, loop back to their own page, or return an error.
 - `CHECK` level for anything the audit cannot determine (unreachable `www` or `http`, verification done by DNS or file, results behind a proxy), so unknowns are neither hidden nor reported as faults.
 - Audit follows a bare domain to the host that serves the site, and exits 2 when the site cannot be reached.
+- `--as <origin>` audits a local build as if it were live, so inner pages and the sitemap are checked before launch.
+- Audit flags duplicate titles and descriptions, self-published ratings and non-square PNG icons, and recognises LocalBusiness subtypes such as Bakery.
 - `indexnow.mjs`: key generation and URL submission.
 - Templates: robots.txt, sitemaps, web manifest, head snippet, JSON-LD, `SEARCH-LAUNCH.md`.
 - Claude Code plugin and marketplace manifests, `AGENTS.md` for other agents.
