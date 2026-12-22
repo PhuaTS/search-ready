@@ -24,7 +24,8 @@ IndexNow options
   --host <host> --key <key> <url> [url...]   Submit specific URLs
   --dry-run                                  Show what would be sent
 
-Exit codes: 0 ready, 1 problems found, 2 could not run.
+Exit codes: 0 no errors, 1 errors found, 2 could not run or reach the site.
+CHECK lines are things the audit could not determine; look at those yourself.
 Docs: ${pkg.homepage}`;
 
 if (!cmd || cmd === "-h" || cmd === "--help" || cmd === "help") { console.log(help); process.exit(cmd ? 0 : 2); }

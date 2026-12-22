@@ -5,7 +5,8 @@
 // Usage:
 //   node audit.mjs https://example.com [--json] [--max-urls 25] [--indexnow-key KEY] [--no-dns]
 //
-// Exit code: 0 = no errors, 1 = errors found, 2 = could not run.
+// Levels: error = fix it, warn = should fix, unknown = could not be determined from here,
+// pass = fine. Exit code: 0 = no errors, 1 = errors found, 2 = could not run.
 
 import { resolveTxt } from "node:dns/promises";
 
@@ -24,24 +25,31 @@ if (!target) {
   process.exit(2);
 }
 
-const MAX_URLS = Number(opt("--max-urls", 25));
+const MAX_URLS = Number(opt("--max-urls", 25)) || 25;
 const INDEXNOW_KEY = opt("--indexnow-key", null);
+// Corporate and sandbox proxies can answer http:// requests and DNS lookups themselves,
+// so those two results are not evidence about the site when a proxy is configured.
+const BEHIND_PROXY = Boolean(process.env.HTTPS_PROXY || process.env.https_proxy);
 const UA = "search-ready-audit/1.0";
 const results = [];
 const report = (level, area, msg, fix) => results.push({ level, area, msg, fix });
 const err = (a, m, f) => report("error", a, m, f);
 const warn = (a, m, f) => report("warn", a, m, f);
+const unknown = (a, m, f) => report("unknown", a, m, f);
 const ok = (a, m) => report("pass", a, m);
+const examples = (list) => list.slice(0, 3).join("; ") + (list.length > 3 ? `; and ${list.length - 3} more` : "");
 
 async function get(url, { redirect = "follow" } = {}) {
   try {
     const res = await fetch(url, { redirect, headers: { "user-agent": UA }, signal: AbortSignal.timeout(15000) });
-    const body = redirect === "manual" ? "" : await res.text();
+    const body = await res.text();
     return { status: res.status, headers: res.headers, body, url: res.url || url };
   } catch (e) {
-    return { status: 0, headers: new Headers(), body: "", url, error: e.message };
+    return { status: 0, headers: new Headers(), body: "", url, error: String(e.cause?.code || e.cause?.message || e.message).replace(/\.$/, "") };
   }
 }
+const cache = new Map();
+const getCached = (url) => { if (!cache.has(url)) cache.set(url, get(url)); return cache.get(url); };
 
 // ---------- tiny HTML helpers (regex based; good enough for a linter) ----------
 const attrs = (tag) => {
@@ -76,10 +84,16 @@ const ldTypes = (blocks) => {
 };
 const abs = (href, base) => { try { return new URL(href, base).href; } catch { return null; } };
 const norm = (u) => { try { const x = new URL(u); x.hash = ""; return x.href.replace(/\/$/, ""); } catch { return u; } };
+const exact = (u) => { try { const x = new URL(u); x.hash = ""; return x.href; } catch { return u; } };
+// Reads directives one by one, so "max-image-preview:none" is not mistaken for noindex.
+const blocksIndexing = (value) => (value || "").toLowerCase().split(",").some((part) => {
+  const [name, ...rest] = part.split(":").map((x) => x.trim());
+  if (!rest.length) return name === "noindex" || name === "none";
+  return ["googlebot", "bingbot"].includes(name) && ["noindex", "none"].includes(rest.join(":"));
+});
 const isNoindex = (html, headers) =>
-  /noindex|none/i.test(metaContent(html, "name", "robots") || "") ||
-  /noindex|none/i.test(metaContent(html, "name", "googlebot") || "") ||
-  /noindex|none/i.test(headers.get("x-robots-tag") || "");
+  ["robots", "googlebot", "bingbot"].some((n) => metaBy(html, "name", n).some((t) => blocksIndexing(t.content))) ||
+  blocksIndexing(headers.get("x-robots-tag"));
 
 // ---------- checks ----------
 async function checkTransport(base) {
@@ -89,7 +103,8 @@ async function checkTransport(base) {
   if (u.protocol === "https:") {
     const http = await get(base.replace(/^https:/, "http:"), { redirect: "manual" });
     if (http.status >= 300 && http.status < 400 && (http.headers.get("location") || "").startsWith("https:")) ok("transport", "HTTP redirects to HTTPS.");
-    else if (http.status) warn("transport", `HTTP version returned ${http.status} instead of a redirect to HTTPS.`, "Add a single 301 from http:// to https://.");
+    else if (!http.status || BEHIND_PROXY) unknown("transport", `Could not check whether http:// redirects to https:// (${http.status ? "a proxy may have answered" : http.error}).`, `Open ${base.replace(/^https:/, "http:")} in a browser; it should end up on https://.`);
+    else warn("transport", `HTTP version returned ${http.status} instead of a redirect to HTTPS.`, "Add a single 301 from http:// to https://.");
   }
   if (!isLocal) {
     const alt = new URL(base);
@@ -97,10 +112,33 @@ async function checkTransport(base) {
     const r = await get(alt.href, { redirect: "manual" });
     if (r.status >= 300 && r.status < 400) ok("transport", `${alt.hostname} redirects (host is consolidated).`);
     else if (r.status === 200) warn("transport", `Both ${u.hostname} and ${alt.hostname} return 200 (duplicate host).`, "Pick one host and 301 the other to it.");
+    else unknown("transport", `Could not check ${alt.hostname} (${r.status ? `status ${r.status}` : r.error === "ENOTFOUND" ? "no DNS record found" : r.error}).`, `If people may type ${alt.hostname}, make it 301 to ${u.hostname}.`);
   }
 }
 
-function checkPageHead(url, res, { isHome }) {
+// A canonical must be a URL that answers 200 itself. If it redirects back to the page that
+// declares it, search engines get contradictory signals on which URL to index.
+const canonicalLoops = [];
+async function checkCanonicalTarget(area, pageUrl, canonicalUrl) {
+  if (exact(canonicalUrl) === exact(pageUrl)) return true;
+  const r = await getCached(canonicalUrl);
+  const fix = "Point the canonical at the final URL that returns 200.";
+  if (r.status === 0) unknown(area, `Could not check canonical ${canonicalUrl} (${r.error}).`);
+  else if (r.status !== 200) err(area, `Canonical ${canonicalUrl} returns ${r.status}.`, fix);
+  else if (exact(r.url) === exact(canonicalUrl)) {
+    if (norm(canonicalUrl) === norm(pageUrl)) return true; // only a trailing slash apart, both 200
+    warn(area, `Canonical points elsewhere: ${canonicalUrl}`, "Fine only if intentional (duplicate page). Otherwise make it self-referencing.");
+  } else if (exact(r.url) === exact(pageUrl)) canonicalLoops.push(`${pageUrl} names ${canonicalUrl}, which redirects back`);
+  else err(area, `Canonical ${canonicalUrl} redirects to ${r.url}.`, fix);
+  return false;
+}
+function reportCanonicalLoops() {
+  if (canonicalLoops.length) err("canonical", `Canonical loop on ${canonicalLoops.length} page(s): ${examples(canonicalLoops)}.`,
+    "Use the URL the server actually serves in canonicals, sitemap, internal links and JSON-LD. Common cause: hosts that redirect /page.html to /page.");
+}
+
+async function checkPageHead(url, res, { isHome }) {
+  let canonicalOk = false;
   const html = res.body;
   const area = isHome ? "homepage" : `page ${new URL(url).pathname}`;
   const t = title(html);
@@ -117,7 +155,8 @@ function checkPageHead(url, res, { isHome }) {
     const href = canon[0].href || "";
     if (!/^https?:\/\//.test(href)) warn(area, `Canonical is relative (${href}).`, "Use an absolute URL.");
     const c = abs(href, url);
-    if (c && norm(c) !== norm(res.url)) warn(area, `Canonical points elsewhere: ${c}`, "Fine only if intentional (duplicate page). Otherwise make it self-referencing.");
+    if (c) canonicalOk = await checkCanonicalTarget(area, res.url, c);
+    else err(area, `Canonical is not a valid URL (${href}).`);
   }
   if (isNoindex(html, res.headers)) err(area, "Page is noindex (meta robots or X-Robots-Tag).", "Remove noindex from pages meant to rank. Check staging flags leaked to production.");
   if (!/<html\b[^>]*\blang\s*=/i.test(html)) warn(area, "<html> has no lang attribute.");
@@ -129,14 +168,20 @@ function checkPageHead(url, res, { isHome }) {
   }
   const blocks = jsonLd(html);
   blocks.filter((b) => !b.ok).forEach((b) => err(area, `Invalid JSON-LD: ${b.error}`, "Fix the JSON syntax; invalid blocks are ignored entirely."));
-  return { blocks, html };
+  return { blocks, html, canonicalOk };
 }
 
 async function checkHomepage(base) {
   const res = await get(base);
-  if (res.status !== 200) { err("homepage", `Homepage returned ${res.status || res.error}.`); return null; }
+  if (res.status === 0) {
+    const proxied = BEHIND_PROXY && !process.env.NODE_USE_ENV_PROXY;
+    err("homepage", `Could not reach ${base} (${res.error}). Nothing was audited; this may be your connection, not the site.`,
+      proxied ? "A proxy is configured but Node ignores it by default. On recent Node 22 or 24, retry with NODE_USE_ENV_PROXY=1." : "Check the address and that the site opens in a browser.");
+    return undefined;
+  }
+  if (res.status !== 200) { err("homepage", `Homepage returned ${res.status}.`); return null; }
   ok("homepage", "Homepage returns 200.");
-  const { blocks, html } = checkPageHead(base, res, { isHome: true });
+  const { blocks, html } = await checkPageHead(res.url, res, { isHome: true });
   const types = ldTypes(blocks);
   if (!types.has("WebSite")) warn("structured-data", "No WebSite JSON-LD on homepage.", "Add WebSite {name, url} so Google shows your preferred site name.");
   else ok("structured-data", "WebSite JSON-LD present.");
@@ -245,21 +290,30 @@ async function checkSitemap(base, robotsSitemaps) {
   return urls;
 }
 
-async function checkSampledUrls(urls, base) {
+async function checkSampledUrls(urls, base, home) {
   const host = new URL(base).host;
-  const sample = urls.filter((u) => { try { return new URL(u).host === host; } catch { return false; } }).slice(0, MAX_URLS);
+  const sample = [...new Set(urls)].filter((u) => { try { return new URL(u).host === host; } catch { return false; } }).slice(0, MAX_URLS);
+  if (!sample.length) return;
+  // Fetch a few at a time, then report in sitemap order.
+  const pages = new Array(sample.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: 5 }, async () => { while (next < sample.length) { const i = next++; pages[i] = await getCached(sample[i]); } }));
+  const redirects = [];
+  const seen = new Set([exact(home.url)]);
   let bad = 0;
-  for (const u of sample) {
-    const r = await get(u, { redirect: "manual" });
-    if (r.status >= 300 && r.status < 400) { bad++; err("sitemap-urls", `${u} redirects (${r.status}) to ${r.headers.get("location")}.`, "List only final, canonical 200 URLs."); continue; }
-    if (r.status !== 200) { bad++; err("sitemap-urls", `${u} returned ${r.status || r.error}.`); continue; }
-    const body = await (await get(u)).body;
-    const fake = { body, headers: r.headers, url: u };
-    if (isNoindex(body, r.headers)) { bad++; err("sitemap-urls", `${u} is in the sitemap but noindex.`, "Remove it from the sitemap or drop noindex."); }
-    const c = links(body, "canonical")[0];
-    if (c && norm(abs(c.href, u)) !== norm(u)) { bad++; warn("sitemap-urls", `${u} canonicalizes to ${c.href}.`, "Sitemaps should list canonical URLs only."); }
-    if (norm(u) !== norm(base)) checkPageHead(u, fake, { isHome: false });
+  for (const [i, u] of sample.entries()) {
+    const r = pages[i];
+    if (r.status === 0) { bad++; unknown("sitemap-urls", `Could not check ${u} (${r.error}).`); continue; }
+    if (exact(r.url) !== exact(u)) { bad++; redirects.push(`${u} to ${r.url}`); }
+    if (r.status !== 200) { bad++; err("sitemap-urls", `${u} returned ${r.status}.`); continue; }
+    if (isNoindex(r.body, r.headers)) { bad++; err("sitemap-urls", `${u} is in the sitemap but noindex.`, "Remove it from the sitemap or drop noindex."); }
+    // Audit the page a redirect lands on too, but only once and only on this host.
+    if (seen.has(exact(r.url)) || new URL(r.url).host !== host) continue;
+    seen.add(exact(r.url));
+    const { canonicalOk } = await checkPageHead(r.url, r, { isHome: false });
+    if (!canonicalOk) bad++;
   }
+  if (redirects.length) err("sitemap-urls", `${redirects.length} sitemap URL(s) redirect: ${examples(redirects)}.`, "List only final, canonical 200 URLs.");
   if (!bad) ok("sitemap-urls", `Sampled ${sample.length} URL(s): all 200, indexable, self-canonical.`);
 }
 
@@ -277,18 +331,20 @@ async function checkVerification(base, home) {
   if (b) ok("verification", "msvalidate.01 (Bing) meta tag found.");
   const bingXml = await get(new URL("/BingSiteAuth.xml", base).href);
   if (bingXml.status === 200 && /<users>/i.test(bingXml.body)) ok("verification", "BingSiteAuth.xml found.");
-  let dnsG = false;
+  let dnsG = false, dnsChecked = false;
   const host = new URL(base).hostname;
   if (!flag("--no-dns") && !/^(localhost|127\.)/.test(host)) {
     const apex = host.replace(/^www\./, "");
     try {
       const txt = (await resolveTxt(apex)).map((r) => r.join(""));
+      dnsChecked = !BEHIND_PROXY;
       dnsG = txt.some((t) => t.startsWith("google-site-verification="));
       if (dnsG) ok("verification", `DNS TXT google-site-verification found on ${apex} (Domain property ready).`);
-    } catch { /* no TXT or DNS unavailable */ }
+    } catch (e) { dnsChecked = e.code === "ENODATA" && !BEHIND_PROXY; /* ENODATA = looked up fine, no TXT records */ }
   }
-  if (!g && !dnsG) warn("verification", "No Google verification detected (meta or DNS TXT). HTML-file method cannot be auto-detected.", "See references/google-search-console.md. Owner must add the token from GSC.");
-  if (!b && bingXml.status !== 200) warn("verification", "No Bing verification detected.", "Fastest path: import the site from Google Search Console inside Bing Webmaster Tools.");
+  // Absence of a tag never proves a site is unverified, so these are "unknown", not warnings.
+  if (!g && !dnsG) unknown("verification", `No Google verification seen ${dnsChecked ? "on the homepage or in DNS" : "on the homepage (DNS could not be checked)"}. The site may still be verified by ${dnsChecked ? "" : "DNS, "}HTML file, Analytics or Tag Manager.`, "Look in Search Console. If the site is not listed there, see references/google-search-console.md.");
+  if (!b && !(bingXml.status === 200 && /<users>/i.test(bingXml.body))) unknown("verification", "No Bing verification seen on the homepage or in BingSiteAuth.xml. The site may still be verified by DNS or imported from Search Console.", "Look in Bing Webmaster Tools. If it is not listed, import it from Google Search Console.");
 }
 
 async function checkIndexNow(base) {
@@ -299,31 +355,33 @@ async function checkIndexNow(base) {
 }
 
 // ---------- run ----------
-const base = new URL(target).origin + "/";
 const home = await checkHomepage(target);
 if (home) {
+  // example.com may redirect to www.example.com: audit the host that actually serves the site.
+  const base = new URL(home.url).origin + "/";
   await checkTransport(base);
   await checkFavicons(base, home);
   const sm = await checkRobots(base);
   const urls = await checkSitemap(base, sm);
-  if (urls.length) await checkSampledUrls(urls, base);
+  if (urls.length) await checkSampledUrls(urls, base, home);
+  reportCanonicalLoops();
   await checkSoft404(base);
   await checkVerification(base, home);
   await checkIndexNow(base);
 }
 
-const counts = { error: 0, warn: 0, pass: 0 };
+const counts = { error: 0, warn: 0, unknown: 0, pass: 0 };
 results.forEach((r) => counts[r.level]++);
 if (flag("--json")) {
   console.log(JSON.stringify({ target, counts, results }, null, 2));
 } else {
-  const icon = { error: "ERROR", warn: "WARN ", pass: "PASS " };
+  const icon = { error: "ERROR", warn: "WARN ", unknown: "CHECK", pass: "PASS " };
   console.log(`\nsearch-ready audit: ${target}\n`);
-  for (const level of ["error", "warn", "pass"]) {
+  for (const level of ["error", "warn", "unknown", "pass"]) {
     for (const r of results.filter((x) => x.level === level)) {
       console.log(`${icon[level]} [${r.area}] ${r.msg}${r.fix ? `\n        fix: ${r.fix}` : ""}`);
     }
   }
-  console.log(`\n${counts.error} error(s), ${counts.warn} warning(s), ${counts.pass} passed.`);
+  console.log(`\n${counts.error} error(s), ${counts.warn} warning(s), ${counts.unknown} to check by hand, ${counts.pass} passed.`);
 }
-process.exit(counts.error ? 1 : 0);
+process.exitCode = home === undefined ? 2 : counts.error ? 1 : 0;

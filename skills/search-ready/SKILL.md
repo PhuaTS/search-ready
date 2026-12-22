@@ -64,7 +64,8 @@ node <skill-dir>/scripts/audit.mjs https://example.com --indexnow-key "$INDEXNOW
 
 If the package is installed or the user prefers, `npx search-ready <url>` runs the same audit.
 
-Fix every ERROR. Fix WARNs unless there is a stated reason. Exit code 1 means errors remain; you are not done.
+Fix every ERROR. Fix WARNs unless there is a stated reason. Exit code 1 means errors remain; you are not done. Exit code 2 means the site was not reached and nothing was audited.
+CHECK lines are unknowns, not failures: never report one as a problem with the site. Resolve it yourself or list it in the handoff as a question for the owner (for example, whether the site is already verified).
 On localhost, transport (HTTPS, www) and DNS checks are skipped, and sitemap URLs will point at the production host; re-run on the live URL.
 
 ### Phase 7. Handoff

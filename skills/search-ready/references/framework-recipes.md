@@ -43,4 +43,5 @@ Highest risk. In order of preference:
 - Use one SEO plugin (Yoast or Rank Math), not both. Settings > Reading: untick "Discourage search engines". Plugin handles sitemap, canonical, schema, verification fields, IndexNow.
 
 ## Hosting notes
+- **Clean URLs on static hosts**: some hosts redirect `/page.html` to `/page` (Cloudflare does by default; Vercel does with `cleanUrls`). Then canonicals, sitemap, internal links, `og:url` and JSON-LD must all use `/page`. Check with `curl -I https://example.com/page.html` before choosing a URL style.
 - Vercel / Netlify / Cloudflare Pages: preview deployments must be noindex (Vercel adds `X-Robots-Tag: noindex` on preview URLs by default; verify for others). Configure redirects for www/apex in the host dashboard.

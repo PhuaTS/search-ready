@@ -36,6 +36,7 @@ Rules:
 - Pick one of each and 301 the rest: `https` over `http`; `www` or apex; trailing slash or not; lowercase paths.
 - Query parameters for tracking/sorting/filtering: canonical points to the clean URL.
 - Paginated lists: each page self-canonical (do not canonical page 2 to page 1).
+- The canonical must itself return 200. If `/about` declares `/about.html` and the host redirects `/about.html` to `/about`, that is a **canonical loop**: search engines get contradictory signals on which URL to index.
 - Canonical is a hint. Conflicting signals (sitemap lists A, canonical says B, internal links go to C) make Google pick its own.
 
 ## Status codes
