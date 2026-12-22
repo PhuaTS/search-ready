@@ -1,7 +1,7 @@
 {
   "name": "search-ready",
   "version": "0.1.0",
-  "description": "Check if a website is ready for Google Search Console and Bing Webmaster Tools, plus an agent skill that fixes it. Zero dependencies.",
+  "description": "Find out in one command what is stopping Google and Bing from indexing your site. Zero-dependency SEO audit, plus an agent skill that fixes what it finds.",
   "keywords": [
     "seo",
     "seo-audit",
