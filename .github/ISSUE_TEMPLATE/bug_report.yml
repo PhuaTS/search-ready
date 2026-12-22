@@ -1,0 +1,25 @@
+name: Bug report
+description: The audit or a script gave a wrong result or crashed.
+labels: [bug]
+body:
+  - type: input
+    id: command
+    attributes:
+      label: Command you ran
+      placeholder: node skills/search-ready/scripts/audit.mjs https://example.com
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected vs what happened
+    validations: { required: true }
+  - type: textarea
+    id: output
+    attributes:
+      label: Output (use --json if possible)
+      render: text
+  - type: input
+    id: node
+    attributes:
+      label: Node version
+      placeholder: "22.x"

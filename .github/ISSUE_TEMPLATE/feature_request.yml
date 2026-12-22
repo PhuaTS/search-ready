@@ -1,0 +1,18 @@
+name: Feature request
+description: Suggest a new check, framework recipe or capability.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve
+      description: Describe the real situation where you hit this.
+    validations: { required: true }
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+  - type: input
+    id: source
+    attributes:
+      label: Official source (if it is a search engine rule)

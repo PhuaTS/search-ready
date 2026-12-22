@@ -1,0 +1,21 @@
+name: Outdated guidance
+description: A rule in the skill no longer matches Google, Bing or another official source.
+labels: [docs, accuracy]
+body:
+  - type: input
+    id: file
+    attributes:
+      label: File and section
+      placeholder: skills/search-ready/references/favicons.md, "Google's favicon requirements"
+    validations: { required: true }
+  - type: input
+    id: source
+    attributes:
+      label: Official source that changed
+      placeholder: https://developers.google.com/search/docs/...
+    validations: { required: true }
+  - type: textarea
+    id: change
+    attributes:
+      label: What should it say now
+    validations: { required: true }

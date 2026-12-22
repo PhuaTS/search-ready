@@ -1,8 +1,17 @@
 # search-ready
 
+[![ci](https://github.com/silentcapitalist/search-ready/actions/workflows/ci.yml/badge.svg)](https://github.com/silentcapitalist/search-ready/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Node 18+](https://img.shields.io/badge/node-%3E%3D18-brightgreen.svg)
+![Dependencies: 0](https://img.shields.io/badge/dependencies-0-brightgreen.svg)
+
 An agent skill that makes coding agents ship websites ready for **Google Search Console** and **Bing Webmaster Tools**: crawlable, correctly described, branded in results (favicon, site name, logo), verifiable, and submitted. It ends with an audit that proves it and a handoff for the steps only the site owner can do.
 
 Works as a Claude Code plugin, an Agent Skill (`SKILL.md`), or plain instructions for any agent that reads `AGENTS.md` (Codex, Cursor, Copilot, Gemini CLI).
+
+![search-ready audit catching a staging noindex, blocked robots.txt, broken JSON-LD and a soft 404](docs/audit-demo.png)
+
+<sub>The audit run against the broken test fixture in `tests/fixtures/bad` (repeated per-page errors hidden).</sub>
 
 ## Why this exists
 Agents build good-looking sites that search engines cannot use: client-rendered content, staging `noindex` left on, no canonical, `/favicon.ico` that is really a 200 HTML page, sitemaps full of redirects, invented verification tokens, and calls to retired ping endpoints. Most SEO prompts are prose checklists. This one is a workflow with a **definition of done enforced by a script**.
@@ -71,7 +80,7 @@ AGENTS.md              entry point for non-Claude agents
 - [ ] Evals: run the skill against sample broken sites and score audit results before/after
 
 ## Contributing
-Search engine rules change. Every claim in `references/` links to an official source; PRs that change behaviour must update the source link and keep `npm test` green.
+Search engine rules change. Every claim in `references/` links to an official source. See [CONTRIBUTING.md](CONTRIBUTING.md), report outdated rules with the **Outdated guidance** issue template, and see [SECURITY.md](SECURITY.md) for private reports. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 MIT
