@@ -1,6 +1,9 @@
 name: publish
 # Publishes to npm when a GitHub release is published.
-# One-time setup: add an npm access token as the repository secret NPM_TOKEN.
+# First release: needs an npm access token in the repository secret NPM_TOKEN.
+# After that: add this file as a trusted publisher in the npm package settings and delete the
+# token. npm tries trusted publishing first and falls back to the token.
+# https://docs.npmjs.com/trusted-publishers
 on:
   release:
     types: [published]
@@ -14,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24 # trusted publishing needs npm 11.5.1 or later
           registry-url: https://registry.npmjs.org
       - run: npm test
       - name: Check tag matches package.json version
