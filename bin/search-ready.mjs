@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// One command entry point:  npx search-ready <url>   |   npx search-ready indexnow ...
+// One command entry point:  npx github:silentcapitalist/search-ready <url>   |   npx github:silentcapitalist/search-ready indexnow ...
 import { readFileSync } from "node:fs";
 
 const [cmd] = process.argv.slice(2);
@@ -9,8 +9,8 @@ const help = `search-ready ${pkg.version}
 Check if a website is ready for Google Search Console and Bing Webmaster Tools.
 
 Usage
-  npx search-ready <url> [options]          Run the readiness audit
-  npx search-ready indexnow [options]       Submit URLs to IndexNow (Bing and partners)
+  npx github:silentcapitalist/search-ready <url> [options]      Run the readiness audit
+  npx github:silentcapitalist/search-ready indexnow [options]   Submit URLs to IndexNow (Bing and partners)
 
 Audit options
   --json               Machine-readable output

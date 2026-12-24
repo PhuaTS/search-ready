@@ -8,10 +8,10 @@
 **Find out in one command what is stopping Google and Bing from indexing your site.**
 
 ```bash
-npx search-ready example.com
+npx github:silentcapitalist/search-ready example.com
 ```
 
-Free, no account, nothing to install beyond Node 18+. Most problems come with a suggested fix.
+Free, no account, nothing to install beyond Node 18+ and Git. Most problems come with a suggested fix.
 
 ![search-ready listing a noindex tag, a blocking robots.txt, broken JSON-LD and a soft 404, each with its fix](docs/audit-demo.png)
 
@@ -46,17 +46,17 @@ Exit codes: `0` no errors, `1` errors found, `2` the site could not be reached.
 ## More ways to run it
 **Before launch.** Audit a local build as if it were already on its production address:
 ```bash
-npx search-ready http://localhost:3000 --as https://example.com
+npx github:silentcapitalist/search-ready http://localhost:3000 --as https://example.com
 ```
 
 **In CI.** Errors fail the build. Add `--json` for machine-readable output, or copy the [weekly GitHub workflow](examples/github-action-audit.yml).
 
 **Tell Bing about new pages** with [IndexNow](https://www.indexnow.org/), which Google does not use:
 ```bash
-npx search-ready indexnow --gen-key
-npx search-ready indexnow --host example.com --key KEY --sitemap https://example.com/sitemap.xml --dry-run
+npx github:silentcapitalist/search-ready indexnow --gen-key
+npx github:silentcapitalist/search-ready indexnow --host example.com --key KEY --sitemap https://example.com/sitemap.xml --dry-run
 ```
-Remove `--dry-run` to submit. `npx search-ready --help` lists every option.
+Remove `--dry-run` to submit. `npx github:silentcapitalist/search-ready --help` lists every option.
 
 ## Let your coding agent fix it
 The same repository is an agent skill. It gives a coding agent an eight-phase workflow, reference guides linked to official sources, and templates. The agent fixes the site, proves it with the audit, and writes `SEARCH-LAUNCH.md`, a short list of the steps only you can do, such as verifying ownership.

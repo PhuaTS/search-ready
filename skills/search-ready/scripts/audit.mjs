@@ -21,7 +21,7 @@ const optsWithValue = new Set(["--max-urls", "--indexnow-key", "--as"]);
 const rawTarget = args.find((a, i) => !a.startsWith("-") && !optsWithValue.has(args[i - 1]));
 const target = rawTarget && (/^https?:\/\//.test(rawTarget) ? rawTarget : /^[\w.-]+\.[a-z]{2,}(:\d+)?(\/.*)?$/i.test(rawTarget) ? `https://${rawTarget}` : null);
 if (!target) {
-  console.error("Usage: search-ready <url> [--json] [--max-urls N] [--indexnow-key KEY] [--no-dns] [--as https://production]\nExample: npx search-ready example.com");
+  console.error("Usage: search-ready <url> [--json] [--max-urls N] [--indexnow-key KEY] [--no-dns] [--as https://production]\nExample: npx github:silentcapitalist/search-ready example.com");
   process.exit(2);
 }
 

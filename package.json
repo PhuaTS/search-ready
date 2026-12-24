@@ -1,6 +1,7 @@
 {
   "name": "search-ready",
   "version": "0.1.0",
+  "private": true,
   "description": "Find out in one command what is stopping Google and Bing from indexing your site. Zero-dependency SEO audit, plus an agent skill that fixes what it finds.",
   "keywords": [
     "seo",

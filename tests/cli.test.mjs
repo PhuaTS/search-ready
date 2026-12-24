@@ -12,7 +12,7 @@ const run = (...a) => promisify(execFile)("node", [cli, ...a]).catch((e) => e);
 
 test("--help explains usage", async () => {
   const { stdout } = await run("--help");
-  assert.match(stdout, /npx search-ready <url>/);
+  assert.match(stdout, /npx github:silentcapitalist\/search-ready <url>/);
 });
 
 test("--version prints package version", async () => {

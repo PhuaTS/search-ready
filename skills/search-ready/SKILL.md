@@ -62,7 +62,7 @@ node <skill-dir>/scripts/audit.mjs http://localhost:3000 --as https://example.co
 node <skill-dir>/scripts/audit.mjs https://example.com --indexnow-key "$INDEXNOW_KEY"
 ```
 
-If the package is installed or the user prefers, `npx search-ready <url>` runs the same audit.
+If the package is installed or the user prefers, `npx github:silentcapitalist/search-ready <url>` runs the same audit.
 
 Fix every ERROR. Fix WARNs unless there is a stated reason. Exit code 1 means errors remain; you are not done. Exit code 2 means the site was not reached and nothing was audited.
 CHECK lines are unknowns, not failures: never report one as a problem with the site. Resolve it yourself or list it in the handoff as a question for the owner (for example, whether the site is already verified).
